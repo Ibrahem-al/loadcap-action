@@ -78,7 +78,8 @@ instead, `bash` gets the signal: the build, or its place in the queue, can stay 
 On macOS, with two of GitHub's own runners (2.339.1) on one Mac, in December 2026. A local program,
 [runner.server](https://github.com/ChristopherHX/runner.server), gave them their jobs in GitHub's place: both runners came to a machine without
 loadcap at once, two heavy steps took turns, steps were cut off by `timeout-minutes` while they ran and while they waited, and the queue
-went on after the runner's clean-up at the end of the job. **On Linux and with runners that are services it has not been tried yet.**
+went on after the runner's clean-up at the end of the job. On Linux only [the action's own test](.github/workflows/test.yml) has run, on
+GitHub's hosted runners. **With a self-hosted runner on Linux, and with runners that are services, it has not been tried yet.**
 [Tell us](https://github.com/Ibrahem-al/loadcap-action/issues) how it goes.
 
 ## Licence

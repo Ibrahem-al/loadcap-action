@@ -79,8 +79,8 @@ idna==3.22 ; python_full_version >= '3.10' \
     --hash=sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed \
     --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
     # via anyio
-loadcap @ https://github.com/Ibrahem-al/loadcap/releases/download/v0.6.0/loadcap-0.6.0-py3-none-any.whl \
-    --hash=sha256:e5f89708ba6d684ec1d655d72d8a5ad9b130d84483da738467febc4231af6b57
+loadcap @ https://github.com/Ibrahem-al/loadcap/releases/download/v0.6.2/loadcap-0.6.2-py3-none-any.whl \
+    --hash=sha256:03df0e6a8c17c9bac9489000734f295fba08cbb2c3ccc5a0b82d7974bc0a4f6b
     # via -r requirements.in
 opentelemetry-api==1.46.2 ; python_full_version >= '3.10' \
     --hash=sha256:8d740299afccbd592fce4e3b37cb48f5f4719ed1ace5415b6e5db9654725ad16 \
