@@ -1,5 +1,5 @@
 name: Queue for heavy steps on one machine
-description: Several self-hosted runners on one Mac or Linux machine, and heavy steps wait until enough cores and memory are free
+description: Several self-hosted runners on one machine, and heavy steps wait until enough cores and memory are free
 author: Ibrahem-al
 branding:
   icon: layers

@@ -1,5 +1,7 @@
 """python3 test_action.py: the action with a stand-in for loadcap, in a home of its own. Installs nothing. (.github/workflows/test.yml
 does it with the real one.)"""
+import http.server
+import json
 import os
 import subprocess
 import sys
@@ -15,18 +17,20 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STAND_IN = """#!/bin/sh
 if [ "$1" = --version ]; then echo "loadcap %s"; exit 0; fi
 echo "$@" >> "$HOME/calls"
+if [ "$1" = status ]; then echo '{"jobs": [%s]}'; fi
 exit %d
 """
 
 
-def program(path, version="0.6.0", code=0):
+def program(path, version="0.6.0", code=0, jobs=""):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
-        f.write(STAND_IN % (version, code))
+        f.write(STAND_IN % (version, jobs, code))
     os.chmod(path, 0o755)
     return path
 
 
+@unittest.skipIf(os.name == "nt", "the stand-in is a shell script")
 class Action(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -34,7 +38,7 @@ class Action(unittest.TestCase):
         self.home = os.path.realpath(d.name)
         self.temp = os.path.join(self.home, "temp")
         os.mkdir(self.temp)
-        self.env = {"HOME": self.home, "RUNNER_TEMP": self.temp, "RUNNER_OS": "Linux", "PATH": "/usr/bin:/bin",
+        self.env = {"HOME": self.home, "RUNNER_TEMP": self.temp, "RUNNER_OS": "Linux", "PATH": "/usr/bin:/bin", "LOADCAP_PORT": "9",
                     "GITHUB_PATH": os.path.join(self.home, "path"), "GITHUB_OUTPUT": os.path.join(self.home, "output")}
         self.link = os.path.join(self.temp, "loadcap-action", "loadcap")
 
@@ -81,11 +85,10 @@ class Action(unittest.TestCase):
         self.assertIn("::error title=loadcap::The queue does not run", out)
         self.assertFalse(os.path.lexists(self.link))
 
-    def test_refuses_windows_and_containers(self):
-        for env in ({"RUNNER_OS": "Windows"}, {"JOB_CONTAINER": "4f1c"}):
-            code, out = self.step(**env)
-            self.assertEqual(code, 1)
-            self.assertIn("::error", out)
+    def test_refuses_containers(self):
+        code, out = self.step(JOB_CONTAINER="4f1c")
+        self.assertEqual(code, 1)
+        self.assertIn("::error", out)
 
     def install(self, result=True):
         """install() with a pip that only takes its time. -> how often it was called, what the callers got"""
@@ -112,6 +115,46 @@ class Action(unittest.TestCase):
         self.assertEqual(sorted(new for _, new in got), [False, False, True])
         self.assertEqual(len({path for path, _ in got}), 1)
 
+    def after_an_update(self, running, jobs="", foreign=False):
+        """The queue that runs has the version `running`. -> what the new loadcap was asked to do"""
+        class Answer(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps({"server": {"version": running, "pid": 1}}).encode())
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), Answer)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        env = os.path.join(self.home, ".local", "share", "loadcap-action", "0.8.0")
+        new = program(os.path.join(env, "bin", "loadcap"), "0.8.0", jobs=jobs)
+        with open(os.path.join(env, "bin", "python"), "w") as f:       # (it is asked whose process that is)
+            f.write("#!/bin/sh\necho %s\n" % ("/usr/lib/python3" if foreign else os.path.join(env, "lib", "site-packages")))
+        os.chmod(f.name, 0o755)
+        with mock.patch.dict(os.environ, dict(self.env, LOADCAP_PORT=str(server.server_port)), clear=True):
+            action.renew(new, "0.8.0")
+        return self.read("calls").split("\n")[:-1] if os.path.exists(os.path.join(self.home, "calls")) else []
+
+    def test_an_idle_queue_of_an_older_version_is_ended(self):
+        self.assertEqual(self.after_an_update("0.6.2"), ["status --json", "shutdown"])
+
+    def test_a_queue_with_jobs_goes_on(self):
+        self.assertEqual(self.after_an_update("0.6.2", jobs="{}"), ["status --json"])
+
+    def test_a_newer_queue_and_one_of_somebody_else_go_on(self):
+        self.assertEqual(self.after_an_update("0.10.0"), [])
+        self.assertEqual(self.after_an_update("0.6.2", foreign=True), [])
+
+    def test_one_path_for_people_leads_to_the_newest(self):
+        with mock.patch.dict(os.environ, self.env, clear=True):
+            for version, leads_to in (("0.7.1", "0.7.1"), ("0.6.2", "0.7.1"), ("0.10.0", "0.10.0")):
+                action.for_people(program(os.path.join(action.root(), version, "bin", "loadcap"), version), version)
+                self.assertIn(leads_to, os.readlink(os.path.join(action.root(), "bin", "loadcap")))
+
     def test_a_broken_installation_is_made_anew(self):
         half = os.path.join(self.home, ".local/share/loadcap-action", action.wanted(), "bin", "loadcap")
         os.makedirs(os.path.dirname(half))
@@ -125,6 +168,9 @@ class Action(unittest.TestCase):
             action.install(action.wanted())
         self.assertIn("python3-venv", str(said.call_args_list))
 
+
+
+class Requirements(unittest.TestCase):
     def test_every_package_has_a_checksum(self):
         with open(os.path.join(HERE, "requirements.txt")) as f:
             text = f.read().replace("\\\n", " ")

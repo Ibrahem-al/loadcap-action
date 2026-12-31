@@ -10,26 +10,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - id: queue
-        uses: ./
+      - uses: actions/checkout@v7
       - name: The action's own test
         run: python3 test_action.py
+      - name: The first release of this action, which brings an older loadcap
+        if: runner.os != 'Windows'
+        uses: Ibrahem-al/loadcap-action@v1.0.0
+      - id: queue
+        uses: ./
+      - name: The queue is the new one
+        shell: bash
+        env:
+          VERSION: ${{ steps.queue.outputs.version }}
+        run: |
+          test "${{ steps.queue.outputs.installed }}" = true
+          grep -F "/v$VERSION/" requirements.in
+          curl -fsS http://127.0.0.1:7777/state | python3 -c 'import json, os, sys; v = json.load(sys.stdin)["server"]["version"]; print(v); sys.exit(v != os.environ["VERSION"])'
+          ~/.local/share/loadcap-action/bin/loadcap --version | grep -F "$VERSION"
       - name: A step in the queue
         shell: loadcap run --strict --max-wait 60 --cpu 1 --ram 1 --label first -- bash -eo pipefail {0}
         run: |
           echo "one line"
-          test "${{ steps.queue.outputs.installed }}" = true
+          test -n "$GITHUB_ENV"
+          uname
       - name: Its exit code
         id: bad
         continue-on-error: true
         shell: loadcap run --strict --cpu 1 --ram 1 -- bash -eo pipefail {0}
         run: exit 7
       - run: test "${{ steps.bad.outcome }}" = failure
+        shell: bash
       - name: The queue is no victim of the runner's when memory runs out
         if: runner.os == 'Linux'
         run: |
@@ -39,4 +53,5 @@ jobs:
           echo "the queue: ${found:?not found}, this step: $(cat /proc/self/oom_score_adj)"
           test "$found" -le 0
       - uses: ./
-      - run: loadcap --version && loadcap shutdown
+      - run: loadcap --version
+      - run: loadcap shutdown
