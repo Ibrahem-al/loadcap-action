@@ -63,9 +63,9 @@ fastapi==0.162.5 ; python_full_version == '3.10.*' \
     --hash=sha256:1ca37f64f61c99cebd38636e67525fb721c5e8c1169f07f2a35d73b0a63265d4 \
     --hash=sha256:5303c67415fde762889ca337db79d27b755b8bd09cef314fa7a4340bb30bfd2b
     # via loadcap
-fastapi==0.170.8 ; python_full_version >= '3.11' \
-    --hash=sha256:f0e181b83c1b1f6e340d74e1506ff6c344495273b5bf910f6f73af6a9961f8ce \
-    --hash=sha256:f73dcb3d193a2ad9bdeb811e12498bf874ca686e38443d6c674a69f423abd677
+fastapi==0.170.9 ; python_full_version >= '3.11' \
+    --hash=sha256:b2bf329442b4689cc48d9f9661fb233836406e737cba69be08b014ed57e137ec \
+    --hash=sha256:c1297aecff12d940a4aa9f0ca5225718f728dc5dea6302b6e2a9b09d72ea7ad7
     # via loadcap
 h11==0.16.0 \
     --hash=sha256:4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1 \
@@ -79,8 +79,8 @@ idna==3.22 ; python_full_version >= '3.10' \
     --hash=sha256:136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed \
     --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
     # via anyio
-loadcap @ https://github.com/Ibrahem-al/loadcap/releases/download/v0.6.2/loadcap-0.6.2-py3-none-any.whl \
-    --hash=sha256:03df0e6a8c17c9bac9489000734f295fba08cbb2c3ccc5a0b82d7974bc0a4f6b
+loadcap @ https://github.com/Ibrahem-al/loadcap/releases/download/v0.7.1/loadcap-0.7.1-py3-none-any.whl \
+    --hash=sha256:dd4b278eb7688724945b157d8efef6241b381c1c7c2f63e2479c4d922d81b467
     # via -r requirements.in
 opentelemetry-api==1.46.2 ; python_full_version >= '3.10' \
     --hash=sha256:8d740299afccbd592fce4e3b37cb48f5f4719ed1ace5415b6e5db9654725ad16 \
