@@ -1,0 +1,42 @@
+name: Test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  queue:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - id: queue
+        uses: ./
+      - name: The action's own test
+        run: python3 test_action.py
+      - name: A step in the queue
+        shell: loadcap run --strict --max-wait 60 --cpu 1 --ram 1 --label first -- bash -eo pipefail {0}
+        run: |
+          echo "one line"
+          test "${{ steps.queue.outputs.installed }}" = true
+      - name: Its exit code
+        id: bad
+        continue-on-error: true
+        shell: loadcap run --strict --cpu 1 --ram 1 -- bash -eo pipefail {0}
+        run: exit 7
+      - run: test "${{ steps.bad.outcome }}" = failure
+      - name: The queue is no victim of the runner's when memory runs out
+        if: runner.os == 'Linux'
+        run: |
+          for p in /proc/[0-9]*; do
+            if tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q 'loadcap.server'; then found=$(cat "$p/oom_score_adj"); fi
+          done
+          echo "the queue: ${found:?not found}, this step: $(cat /proc/self/oom_score_adj)"
+          test "$found" -le 0
+      - uses: ./
+      - run: loadcap --version && loadcap shutdown

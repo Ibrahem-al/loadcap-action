@@ -1,0 +1,21 @@
+name: Queue for heavy steps on one machine
+description: Several self-hosted runners on one Mac or Linux machine, and heavy steps wait until enough cores and memory are free
+author: Ibrahem-al
+branding:
+  icon: layers
+  color: blue
+outputs:
+  version:
+    description: The version of loadcap that the steps use
+    value: ${{ steps.setup.outputs.version }}
+  installed:
+    description: "'true' if this run installed loadcap, 'false' if it was already on the machine"
+    value: ${{ steps.setup.outputs.installed }}
+runs:
+  using: composite
+  steps:
+    - id: setup
+      shell: bash
+      env:
+        JOB_CONTAINER: ${{ job.container.id }}
+      run: exec bash "$GITHUB_ACTION_PATH/setup.sh"
