@@ -37,6 +37,7 @@ loadcap run: starting now, after 8 s in the queue
 | `--strict` | the step fails (exit code 69) if the queue is gone. Without it, the build runs without the queue. |
 | `--label build` | the name in the log and in `loadcap status` |
 | `--slot simulator` | also possible: [one at a time](https://github.com/Ibrahem-al/loadcap/blob/main/docs/run.md#things-only-one-job-may-use---slot), whatever its size |
+| `--max-time 40m` | also possible, with loadcap 0.8.0 or newer: [a step that hangs](https://github.com/Ibrahem-al/loadcap/blob/main/docs/run.md#a-time-limit) is ended after 40 minutes, with exit code 124. Waiting doesn't count here. |
 
 GitHub allows no `${{ }}` in `shell:`. The whole step's exit code, `$GITHUB_ENV`, `$GITHUB_OUTPUT` and so on work as before.
 
@@ -87,7 +88,8 @@ Then only the build fails, with exit code 137. The action says so in the job if 
 ## When a job is cancelled
 
 On macOS and Linux, GitHub signals only the first process of a step. With the `shell:` line above that is `loadcap run`: a step that waits leaves the queue, and
-a build that runs is ended with its children (if it ignores that, it is killed 5 seconds later). If you write `run: loadcap run -- make`
+a build that runs is ended with its children. If it ignores the signals, GitHub kills `loadcap run` after 10 seconds and the build is killed
+5 seconds later; until then it keeps its place. If you write `run: loadcap run -- make`
 instead, `bash` gets the signal: the build, or its place in the queue, can stay until the runner cleans up at the end of the job.
 
 ## Windows
@@ -107,7 +109,8 @@ There, a cancelled step ends the build in this form too. For a runner that is a 
 - **All runners have to run as one user**, on the machine itself. A user only for that is fine. loadcap can't stop or slow down
   another user's jobs.
 - **No containers:** a job with `container:` stops with an error, because its queue would know nothing of the others. Runners that are
-  containers themselves have the same problem, and that is not noticed.
+  containers themselves have the same problem, and that is not noticed. On Linux, loadcap 0.8.0 can
+  [share its queue with containers](https://github.com/Ibrahem-al/loadcap/blob/main/docs/containers.md). This action doesn't set that up, and it wasn't tried with a runner.
 - **Only steps with the `shell:` line are counted.** Another step can still fill the memory.
 - **Only for runners that trust each other.** loadcap has no password: any job on the machine can stop another one's. GitHub advises
   against self-hosted runners for [public repositories](https://docs.github.com/en/actions/reference/security/secure-use#hardening-for-self-hosted-runners) anyway.
@@ -117,7 +120,8 @@ There, a cancelled step ends the build in this form too. For a runner that is a 
 In December 2026, with two of GitHub's own runners (2.339.1) on one machine each: macOS, Ubuntu 24.04 (as systemd services of a user of
 their own) and Windows Server (in a window, and as services of `NETWORK SERVICE`). A local program, [runner.server](https://github.com/ChristopherHX/runner.server), gave them their jobs in GitHub's place.
 Both runners came to a machine without loadcap at once, two heavy steps took turns, steps were cut off by `timeout-minutes` while they ran and while
-they waited, the queue went on after the jobs, and an update replaced it. [The tests here](.github/workflows/test.yml) run on GitHub's hosted runners.
+they waited, the queue went on after the jobs, and an update replaced it. That was with loadcap 0.6.2 and 0.7.1. With 0.8.0, [the tests here](.github/workflows/test.yml) ran on GitHub's hosted runners,
+and on one Mac, without a runner, `loadcap run` got the signals with which GitHub cancels a step.
 
 **Not tried:** a runner registered at GitHub, the Cancel button (the runner uses the same signals for a time limit), more than two runners, runners as
 services on macOS. [Tell us](https://github.com/Ibrahem-al/loadcap-action/issues) how it goes.
